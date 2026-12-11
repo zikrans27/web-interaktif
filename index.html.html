@@ -1,0 +1,1760 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulasi Interaktif Kontrol Cahaya</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        slate: {
+                            850: '#151e2e',
+                            900: '#0f172a',
+                            950: '#070b14',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Kustomisasi scrollbar & slider untuk tampilan gelap modern */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #475569;
+        }
+        input[type="range"] {
+            -webkit-appearance: none;
+            background: transparent;
+        }
+        input[type="range"]::-webkit-slider-runnable-track {
+            height: 6px;
+            border-radius: 9999px;
+            background: #1e293b;
+            border: 1px solid #334155;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 16px;
+            width: 16px;
+            border-radius: 50%;
+            background: #38bdf8;
+            cursor: pointer;
+            margin-top: -6px;
+            box-shadow: 0 0 10px rgba(56, 189, 248, 0.5);
+            transition: transform 0.1s;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+        }
+        canvas {
+            touch-action: none; /* Mencegah scroll layar saat menggeser objek di mobile */
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-200 font-sans antialiased min-h-screen flex flex-col overflow-x-hidden selection:bg-sky-500 selection:text-white">
+
+    <!-- Header / Navigasi Atas -->
+    <header class="bg-slate-900/90 backdrop-blur-md border-b border-slate-800 px-4 py-3 sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-400 via-sky-400 to-indigo-500 flex items-center justify-center shadow-lg shadow-sky-500/20">
+                    <svg class="w-5 h-5 text-slate-950" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M12 2a7 7 0 0 0-7 7c0 2.38 1.19 4.47 3 5.74V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.26c1.81-1.27 3-3.36 3-5.74a7 7 0 0 0-7-7zm2 17h-4v1a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1v-1z"/>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-base sm:text-lg font-bold text-white tracking-tight">Lab Optik & Kontrol Cahaya</h1>
+                    <p class="text-xs text-slate-400 hidden sm:block">Simulasi Fisika Cahaya, Bayangan Dinamis, Pantulan & Pencampuran RGB</p>
+                </div>
+            </div>
+
+            <!-- Tombol Preset Suasana -->
+            <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                <span class="text-xs text-slate-400 font-medium mr-1 hidden md:inline">Mode Suasana:</span>
+                <button onclick="applyPreset('studio')" id="btn-preset-studio" class="preset-btn px-2.5 py-1.5 text-xs font-medium rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+                    📸 Studio Foto
+                </button>
+                <button onclick="applyPreset('rgb')" id="btn-preset-rgb" class="preset-btn px-2.5 py-1.5 text-xs font-medium rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+                    🌈 Prisma RGB
+                </button>
+                <button onclick="applyPreset('concert')" id="btn-preset-concert" class="preset-btn px-2.5 py-1.5 text-xs font-medium rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+                    🎸 Panggung Konser
+                </button>
+                <button onclick="applyPreset('night')" id="btn-preset-night" class="preset-btn px-2.5 py-1.5 text-xs font-medium rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+                    🌙 Ruangan Malam
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Konten Utama -->
+    <main class="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
+        
+        <!-- Kolom Kiri / Atas: Kanvas Interaktif & Info Real-Time -->
+        <div class="lg:col-span-8 flex flex-col gap-3">
+            
+            <!-- Panel Informasi Real-time (HUD) -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-2.5 flex flex-col justify-between">
+                    <span class="text-[11px] text-slate-400 uppercase tracking-wider font-semibold">Estimasi Iluminasi</span>
+                    <div class="flex items-baseline gap-1 mt-1">
+                        <span id="stat-lux" class="text-lg sm:text-xl font-bold text-amber-400">840</span>
+                        <span class="text-xs text-slate-400">Lux (di tengah)</span>
+                    </div>
+                </div>
+                <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-2.5 flex flex-col justify-between">
+                    <span class="text-[11px] text-slate-400 uppercase tracking-wider font-semibold">Suhu Warna Aktif</span>
+                    <div class="flex items-baseline gap-1 mt-1">
+                        <span id="stat-kelvin" class="text-lg sm:text-xl font-bold text-sky-400">4000K</span>
+                        <span id="stat-kelvin-label" class="text-xs text-slate-400 truncate">Netral</span>
+                    </div>
+                </div>
+                <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-2.5 flex flex-col justify-between">
+                    <span class="text-[11px] text-slate-400 uppercase tracking-wider font-semibold">Sumber Cahaya</span>
+                    <div class="flex items-baseline gap-1.5 mt-1">
+                        <span id="stat-lights" class="text-lg sm:text-xl font-bold text-emerald-400">2 / 3</span>
+                        <span class="text-xs text-slate-400">Lampu Aktif</span>
+                    </div>
+                </div>
+                <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-2.5 flex flex-col justify-between">
+                    <span class="text-[11px] text-slate-400 uppercase tracking-wider font-semibold">Interaksi Kanvas</span>
+                    <div class="text-xs text-slate-300 mt-1 leading-tight">
+                        <span class="text-sky-400 font-medium">Klik & Geser</span> lampu atau objek di ruangan
+                    </div>
+                </div>
+            </div>
+
+            <!-- Wadah Kanvas 2D/Pseudo-3D -->
+            <div id="canvas-container" class="relative w-full h-[380px] sm:h-[480px] lg:h-[540px] bg-slate-950 rounded-2xl border border-slate-800 overflow-hidden shadow-2xl">
+                <canvas id="lightCanvas" class="w-full h-full block cursor-grab active:cursor-grabbing"></canvas>
+                
+                <!-- Petunjuk Melayang di Sudut Bawah Kanvas -->
+                <div class="absolute bottom-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+                    <div class="bg-slate-950/80 backdrop-blur-md border border-slate-800/80 px-3 py-1.5 rounded-lg text-[11px] text-slate-300 flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                        <span id="hover-hint">Arahkan kursor ke lampu atau objek (Bola, Kubus, Cermin, Prisma) untuk memindahkannya</span>
+                    </div>
+                    <div class="flex gap-1.5 pointer-events-auto">
+                        <button onclick="toggleGrid()" id="btn-grid" class="bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-slate-300 px-2.5 py-1.5 rounded-lg text-xs font-medium transition shadow">
+                            📏 Grid: Aktif
+                        </button>
+                        <button onclick="toggleRays()" id="btn-rays" class="bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-slate-300 px-2.5 py-1.5 rounded-lg text-xs font-medium transition shadow">
+                            ✨ Sinar Optik: Aktif
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Legenda Edukatif Singkat -->
+            <div class="bg-slate-900/60 border border-slate-800/80 rounded-xl p-3 text-xs text-slate-400 grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div class="flex items-start gap-2">
+                    <span class="text-base">🌑</span>
+                    <div>
+                        <strong class="text-slate-200 block">Bayangan Dinamis (Umbra/Penumbra)</strong>
+                        Semakin dekat objek ke lampu, bayangan melebar. Lampu besar menghasilkan tepi bayangan lembut.
+                    </div>
+                </div>
+                <div class="flex items-start gap-2">
+                    <span class="text-base">🪞</span>
+                    <div>
+                        <strong class="text-slate-200 block">Pantulan & Pembiasan</strong>
+                        Cermin memantulkan berkas cahaya (sudut datang = sudut pantul). Prisma membelokkan & mengurai spektrum cahaya.
+                    </div>
+                </div>
+                <div class="flex items-start gap-2">
+                    <span class="text-base">🎨</span>
+                    <div>
+                        <strong class="text-slate-200 block">Pencampuran Aditif (RGB)</strong>
+                        Gabungan cahaya Merah, Hijau, dan Biru yang tumpang tindih menghasilkan cahaya Putih dan bayangan berwarna.
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Kolom Kanan / Bawah: Panel Kontrol -->
+        <div class="lg:col-span-4 flex flex-col gap-4">
+            
+            <!-- Manajemen Sumber Cahaya (Tab Hingga 3 Lampu) -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl flex flex-col gap-4">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-sm font-bold text-white uppercase tracking-wider flex items-center gap-2">
+                        <span>💡</span> Kontrol Sumber Cahaya
+                    </h2>
+                    <button onclick="addLight()" id="btn-add-light" class="px-2.5 py-1 text-xs font-semibold rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 transition flex items-center gap-1 shadow-md shadow-sky-500/20 disabled:opacity-40 disabled:cursor-not-allowed">
+                        <span>+ Tambah Lampu</span>
+                    </button>
+                </div>
+
+                <!-- Tab Pemilihan Lampu -->
+                <div id="light-tabs" class="grid grid-cols-3 gap-2">
+                    <!-- Diisi secara dinamis via JS -->
+                </div>
+
+                <!-- Form Kontrol untuk Lampu Terpilih -->
+                <div id="light-controls-panel" class="flex flex-col gap-4 border-t border-slate-800 pt-3">
+                    
+                    <!-- Status Aktif & Hapus -->
+                    <div class="flex items-center justify-between bg-slate-950/60 p-2.5 rounded-xl border border-slate-800/80">
+                        <div class="flex items-center gap-2">
+                            <input type="checkbox" id="ctrl-active" onchange="updateActiveLight('active', this.checked)" class="w-4 h-4 rounded accent-sky-500 cursor-pointer">
+                            <label for="ctrl-active" class="text-xs font-semibold text-slate-200 cursor-pointer">Nyalakan Lampu Ini</label>
+                        </div>
+                        <button onclick="removeSelectedLight()" id="btn-remove-light" class="text-xs text-rose-400 hover:text-rose-300 font-medium px-2 py-1 rounded hover:bg-rose-950/50 transition">
+                            🗑️ Hapus
+                        </button>
+                    </div>
+
+                    <!-- 1. Jenis Sumber Cahaya -->
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-300 mb-1.5">Jenis Sumber Cahaya</label>
+                        <div class="grid grid-cols-2 gap-1.5">
+                            <button type="button" onclick="updateActiveLight('type', 'spot')" data-type="spot" class="type-btn py-2 px-2.5 rounded-xl border text-xs font-medium text-left flex items-center gap-2 transition">
+                                <span>🔦</span> Spotlight (Sorot)
+                            </button>
+                            <button type="button" onclick="updateActiveLight('type', 'point')" data-type="point" class="type-btn py-2 px-2.5 rounded-xl border text-xs font-medium text-left flex items-center gap-2 transition">
+                                <span>☀️</span> Point Light (Titik)
+                            </button>
+                            <button type="button" onclick="updateActiveLight('type', 'sun')" data-type="sun" class="type-btn py-2 px-2.5 rounded-xl border text-xs font-medium text-left flex items-center gap-2 transition">
+                                <span>🌤️</span> Sun (Matahari)
+                            </button>
+                            <button type="button" onclick="updateActiveLight('type', 'rgb_stage')" data-type="rgb_stage" class="type-btn py-2 px-2.5 rounded-xl border text-xs font-medium text-left flex items-center gap-2 transition">
+                                <span>🪩</span> RGB Stage Light
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 2. Warna Cahaya & Suhu Kelvin -->
+                    <div>
+                        <div class="flex items-center justify-between mb-1.5">
+                            <label class="text-xs font-semibold text-slate-300">Warna & Suhu Cahaya</label>
+                            <span id="ctrl-color-hex" class="text-[11px] font-mono text-slate-400 uppercase">#FFF4E4</span>
+                        </div>
+                        
+                        <div class="flex items-center gap-2 mb-2">
+                            <input type="color" id="ctrl-color" oninput="updateActiveLightColor(this.value, null)" class="w-10 h-9 rounded-lg bg-slate-800 border border-slate-700 cursor-pointer p-0.5">
+                            <div class="flex-1 grid grid-cols-3 gap-1">
+                                <button type="button" onclick="setKelvin(2700)" class="py-1.5 px-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-[10px] font-medium text-amber-200 text-center transition">
+                                    2700K<br><span class="text-[9px] opacity-75">Warm</span>
+                                </button>
+                                <button type="button" onclick="setKelvin(4000)" class="py-1.5 px-1 rounded-lg bg-orange-100/10 hover:bg-orange-100/20 border border-orange-200/30 text-[10px] font-medium text-orange-100 text-center transition">
+                                    4000K<br><span class="text-[9px] opacity-75">Netral</span>
+                                </button>
+                                <button type="button" onclick="setKelvin(6500)" class="py-1.5 px-1 rounded-lg bg-sky-400/10 hover:bg-sky-400/20 border border-sky-400/30 text-[10px] font-medium text-sky-200 text-center transition">
+                                    6500K<br><span class="text-[9px] opacity-75">Daylight</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Preset Warna RGB Primer -->
+                        <div class="grid grid-cols-5 gap-1.5">
+                            <button type="button" onclick="updateActiveLightColor('#ff2a2a', 0)" class="h-6 rounded-md bg-red-600 hover:ring-2 ring-white transition" title="Merah Murni (Red)"></button>
+                            <button type="button" onclick="updateActiveLightColor('#22ff22', 0)" class="h-6 rounded-md bg-green-500 hover:ring-2 ring-white transition" title="Hijau Murni (Green)"></button>
+                            <button type="button" onclick="updateActiveLightColor('#2a6aff', 0)" class="h-6 rounded-md bg-blue-600 hover:ring-2 ring-white transition" title="Biru Murni (Blue)"></button>
+                            <button type="button" onclick="updateActiveLightColor('#ff00ff', 0)" class="h-6 rounded-md bg-fuchsia-500 hover:ring-2 ring-white transition" title="Magenta"></button>
+                            <button type="button" onclick="updateActiveLightColor('#00ffff', 0)" class="h-6 rounded-md bg-cyan-400 hover:ring-2 ring-white transition" title="Cyan"></button>
+                        </div>
+                    </div>
+
+                    <!-- 3. Intensitas & Ukuran Sumber Cahaya -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-3">
+                        <div>
+                            <div class="flex justify-between text-xs mb-1">
+                                <span class="font-semibold text-slate-300">Intensitas / Kecerahan</span>
+                                <span id="val-intensity" class="font-mono text-sky-400 font-semibold">85%</span>
+                            </div>
+                            <input type="range" id="ctrl-intensity" min="0" max="100" value="85" oninput="updateActiveLight('intensity', Number(this.value))" class="w-full">
+                        </div>
+
+                        <div>
+                            <div class="flex justify-between text-xs mb-1">
+                                <span class="font-semibold text-slate-300">Kelembutan Bayangan (Radius Sumber)</span>
+                                <span id="val-radius" class="font-mono text-sky-400 font-semibold">18 px</span>
+                            </div>
+                            <input type="range" id="ctrl-radius" min="4" max="45" value="18" oninput="updateActiveLight('sourceRadius', Number(this.value))" class="w-full">
+                        </div>
+                    </div>
+
+                    <!-- 4. Posisi X, Y & Sudut Pancaran -->
+                    <div class="bg-slate-950/50 p-3 rounded-xl border border-slate-800/80 flex flex-col gap-2.5">
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <div class="flex justify-between text-[11px] mb-1">
+                                    <span class="text-slate-400">Posisi X</span>
+                                    <span id="val-x" class="font-mono text-slate-200">200</span>
+                                </div>
+                                <input type="range" id="ctrl-x" min="20" max="800" value="200" oninput="updateActiveLight('x', Number(this.value))" class="w-full">
+                            </div>
+                            <div>
+                                <div class="flex justify-between text-[11px] mb-1">
+                                    <span class="text-slate-400">Posisi Y</span>
+                                    <span id="val-y" class="font-mono text-slate-200">150</span>
+                                </div>
+                                <input type="range" id="ctrl-y" min="20" max="500" value="150" oninput="updateActiveLight('y', Number(this.value))" class="w-full">
+                            </div>
+                        </div>
+
+                        <div id="group-angle">
+                            <div class="flex justify-between text-[11px] mb-1">
+                                <span class="text-slate-400">Arah Sudut Cahaya</span>
+                                <span id="val-angle" class="font-mono text-slate-200">45°</span>
+                            </div>
+                            <input type="range" id="ctrl-angle" min="0" max="360" value="45" oninput="updateActiveLight('angle', Number(this.value))" class="w-full">
+                        </div>
+
+                        <div id="group-beam">
+                            <div class="flex justify-between text-[11px] mb-1">
+                                <span class="text-slate-400">Lebar Pancaran (Beam Angle)</span>
+                                <span id="val-beam" class="font-mono text-slate-200">50°</span>
+                            </div>
+                            <input type="range" id="ctrl-beam" min="15" max="140" value="50" oninput="updateActiveLight('beamAngle', Number(this.value))" class="w-full">
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- Kontrol Objek & Lingkungan -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl flex flex-col gap-3">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-sm font-bold text-white uppercase tracking-wider flex items-center gap-2">
+                        <span>🧊</span> Objek Ruangan
+                    </h2>
+                    <button onclick="resetSceneObjects()" class="text-xs text-slate-400 hover:text-white underline transition">
+                        Atur Ulang Posisi
+                    </button>
+                </div>
+                <p class="text-xs text-slate-400">Klik tombol di bawah untuk menampilkan/menyembunyikan objek, atau geser langsung di kanvas:</p>
+                <div id="object-toggles" class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    <!-- Diisi via JS -->
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- Toast Notifikasi Ringan (Pengganti alert) -->
+    <div id="toast-box" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+        <div class="bg-slate-800 border border-slate-700 text-white px-4 py-2.5 rounded-xl shadow-2xl text-xs font-medium flex items-center gap-2">
+            <span id="toast-icon">ℹ️</span>
+            <span id="toast-msg">Notifikasi</span>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * SIMULASI INTERAKTIF KONTROL CAHAYA (2D / PSEUDO-3D OPTICS ENGINE)
+         * ============================================================================
+         * Arsitektur:
+         * 1. State Management: Menyimpan array sumber cahaya (maks 3) dan array objek
+         *    (Bola, Kubus, Piramida, Cermin Reflektor, Prisma Kaca).
+         * 2. Optical Physics Engine:
+         *    - Proyeksi Bayangan (Shadow Volume / Umbra & Penumbra) menggunakan geometri
+         *      garis singgung & proyeksi poligon dengan blur berbasis radius sumber.
+         *    - Pencampuran Warna Aditif (globalCompositeOperation = 'lighter' / 'screen')
+         *      pada buffer pencahayaan terpisah sehingga RGB menghasilkan cahaya putih
+         *      dan bayangan berwarna (CMY) secara autentik!
+         *    - Raycasting Interaktif untuk Cermin (Hukum Pemantulan) & Prisma (Hukum
+         *      Snellius / Pembiasan & Dispersi Spektrum).
+         * 3. Canvas Rendering & Touch/Mouse Interaction: Responsif penuh di segala ukuran.
+         */
+
+        const canvas = document.getElementById('lightCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // Buffer offscreen untuk menghitung pencahayaan & bayangan per lampu secara akurat
+        const lightBuffer = document.createElement('canvas');
+        const lCtx = lightBuffer.getContext('2d');
+
+        // Variabel Dimensi Kanvas
+        let width = 800;
+        let height = 500;
+
+        // Pengaturan Visual Tambahan
+        let showGrid = true;
+        let showRays = true;
+        let animationTime = 0;
+
+        // State Sumber Cahaya (Maksimal 3 lampu)
+        let lights = [];
+        let selectedLightId = 1;
+        let nextLightId = 1;
+
+        // State Objek dalam Ruangan
+        let sceneObjects = [];
+
+        // State Interaksi Drag & Drop
+        let draggingItem = null; // { kind: 'light' | 'light_target' | 'object' | 'object_rotate', item: obj, offsetX, offsetY }
+        let hoveredItem = null;
+
+        /**
+         * Konversi Suhu Kelvin (2000K - 8000K) ke Kode Warna Hex
+         */
+        function kelvinToHex(kelvin) {
+            const temp = kelvin / 100;
+            let r, g, b;
+
+            if (temp <= 66) {
+                r = 255;
+                g = 99.4708025861 * Math.log(temp) - 161.1195681661;
+                b = temp <= 19 ? 0 : 138.5177312231 * Math.log(temp - 10) - 305.0447927307;
+            } else {
+                r = 329.698727446 * Math.pow(temp - 60, -0.1332047592);
+                g = 288.1221695283 * Math.pow(temp - 60, -0.0755148492);
+                b = 255;
+            }
+
+            const clamp = (val) => Math.max(0, Math.min(255, Math.round(val)));
+            const toHex = (c) => clamp(c).toString(16).padStart(2, '0');
+            return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+        }
+
+        /**
+         * Konversi Hex ke objek {r, g, b}
+         */
+        function hexToRgb(hex) {
+            const clean = hex.replace('#', '');
+            const bigint = parseInt(clean, 16);
+            return {
+                r: (bigint >> 16) & 255,
+                g: (bigint >> 8) & 255,
+                b: bigint & 255
+            };
+        }
+
+        /**
+         * Menampilkan pesan notifikasi singkat di pojok layar
+         */
+        function showToast(msg, icon = '💡') {
+            const box = document.getElementById('toast-box');
+            document.getElementById('toast-msg').textContent = msg;
+            document.getElementById('toast-icon').textContent = icon;
+            box.classList.remove('translate-y-20', 'opacity-0');
+            clearTimeout(window.toastTimer);
+            window.toastTimer = setTimeout(() => {
+                box.classList.add('translate-y-20', 'opacity-0');
+            }, 2600);
+        }
+
+        /**
+         * Inisialisasi Objek Ruangan Default
+         */
+        function initObjects() {
+            const cx = width / 2;
+            const cy = height / 2;
+
+            sceneObjects = [
+                {
+                    id: 'sphere',
+                    name: 'Bola Matte',
+                    icon: '⚪',
+                    type: 'sphere',
+                    x: cx - 40,
+                    y: cy + 20,
+                    radius: 34,
+                    color: '#cbd5e1',
+                    visible: true
+                },
+                {
+                    id: 'cube',
+                    name: 'Kubus Kayu',
+                    icon: '🟫',
+                    type: 'cube',
+                    x: cx + 85,
+                    y: cy - 35,
+                    size: 62,
+                    angle: 0.35,
+                    color: '#d97706',
+                    visible: true
+                },
+                {
+                    id: 'pyramid',
+                    name: 'Piramida',
+                    icon: '🔺',
+                    type: 'pyramid',
+                    x: cx - 135,
+                    y: cy - 65,
+                    size: 68,
+                    angle: 0,
+                    color: '#10b981',
+                    visible: true
+                },
+                {
+                    id: 'mirror',
+                    name: 'Cermin Reflektor',
+                    icon: '🪞',
+                    type: 'mirror',
+                    x: cx + 150,
+                    y: cy + 95,
+                    length: 110,
+                    angle: -0.65, // radian
+                    visible: true
+                },
+                {
+                    id: 'prism',
+                    name: 'Prisma Kaca',
+                    icon: '💎',
+                    type: 'prism',
+                    x: cx + 10,
+                    y: cy + 120,
+                    size: 66,
+                    angle: 0,
+                    visible: true
+                }
+            ];
+            renderObjectToggles();
+        }
+
+        function resetSceneObjects() {
+            initObjects();
+            showToast('Posisi objek ruangan telah diatur ulang', '🔄');
+        }
+
+        /**
+         * Menerapkan Mode Suasana / Preset
+         */
+        function applyPreset(mode) {
+            const cx = width / 2;
+            const cy = height / 2;
+
+            // Highlight tombol preset aktif
+            document.querySelectorAll('.preset-btn').forEach(btn => {
+                btn.classList.remove('ring-2', 'ring-sky-400', 'bg-slate-700');
+            });
+            const activeBtn = document.getElementById(`btn-preset-${mode}`);
+            if (activeBtn) activeBtn.classList.add('ring-2', 'ring-sky-400', 'bg-slate-700');
+
+            nextLightId = 1;
+            lights = [];
+
+            if (mode === 'studio') {
+                // Studio Fotografi: Key Light (Warm) + Fill Light (Cool Daylight)
+                lights.push({
+                    id: nextLightId++,
+                    name: 'Key Light',
+                    type: 'spot',
+                    x: Math.max(80, cx - 220),
+                    y: Math.max(70, cy - 140),
+                    angle: 35,
+                    beamAngle: 55,
+                    intensity: 95,
+                    color: kelvinToHex(3200),
+                    kelvin: 3200,
+                    sourceRadius: 24,
+                    active: true
+                });
+                lights.push({
+                    id: nextLightId++,
+                    name: 'Fill Light',
+                    type: 'point',
+                    x: Math.min(width - 80, cx + 230),
+                    y: Math.min(height - 70, cy + 120),
+                    angle: 215,
+                    beamAngle: 70,
+                    intensity: 60,
+                    color: kelvinToHex(6500),
+                    kelvin: 6500,
+                    sourceRadius: 34,
+                    active: true
+                });
+                showToast('Mode Studio Fotografi: Key Light (3200K) & Fill Light (6500K)', '📸');
+            } 
+            else if (mode === 'rgb') {
+                // Eksperimen Pencampuran Warna RGB (Merah, Hijau, Biru)
+                lights.push({
+                    id: nextLightId++,
+                    name: 'Merah (R)',
+                    type: 'spot',
+                    x: cx - 150,
+                    y: Math.max(60, cy - 160),
+                    angle: 65,
+                    beamAngle: 60,
+                    intensity: 90,
+                    color: '#ff1e1e',
+                    kelvin: 0,
+                    sourceRadius: 12,
+                    active: true
+                });
+                lights.push({
+                    id: nextLightId++,
+                    name: 'Hijau (G)',
+                    type: 'spot',
+                    x: cx,
+                    y: Math.max(50, cy - 180),
+                    angle: 90,
+                    beamAngle: 60,
+                    intensity: 90,
+                    color: '#1eff1e',
+                    kelvin: 0,
+                    sourceRadius: 12,
+                    active: true
+                });
+                lights.push({
+                    id: nextLightId++,
+                    name: 'Biru (B)',
+                    type: 'spot',
+                    x: cx + 150,
+                    y: Math.max(60, cy - 160),
+                    angle: 115,
+                    beamAngle: 60,
+                    intensity: 90,
+                    color: '#2855ff',
+                    kelvin: 0,
+                    sourceRadius: 12,
+                    active: true
+                });
+                showToast('Eksperimen RGB: Arahkan ketiga lampu ke objek untuk melihat bayangan CMY & cahaya Putih!', '🌈');
+            } 
+            else if (mode === 'concert') {
+                // Panggung Konser: Sorotan Tajam & RGB Stage Light Dinamis
+                lights.push({
+                    id: nextLightId++,
+                    name: 'Sorot Utama',
+                    type: 'spot',
+                    x: cx - 190,
+                    y: 65,
+                    angle: 50,
+                    beamAngle: 35,
+                    intensity: 100,
+                    color: '#00f0ff',
+                    kelvin: 0,
+                    sourceRadius: 8,
+                    active: true
+                });
+                lights.push({
+                    id: nextLightId++,
+                    name: 'Stage RGB',
+                    type: 'rgb_stage',
+                    x: cx + 190,
+                    y: 65,
+                    angle: 130,
+                    beamAngle: 45,
+                    intensity: 95,
+                    color: '#ff00aa',
+                    kelvin: 0,
+                    sourceRadius: 10,
+                    active: true
+                });
+                showToast('Mode Panggung Konser: Efek sorot tajam & lampu panggung dinamis', '🎸');
+            } 
+            else if (mode === 'night') {
+                // Pencahayaan Ruangan Malam: Cahaya Bulan + Lampu Meja Hangat
+                lights.push({
+                    id: nextLightId++,
+                    name: 'Cahaya Bulan',
+                    type: 'sun',
+                    x: 80,
+                    y: 70,
+                    angle: 35,
+                    beamAngle: 90,
+                    intensity: 45,
+                    color: '#60a5fa',
+                    kelvin: 7500,
+                    sourceRadius: 28,
+                    active: true
+                });
+                lights.push({
+                    id: nextLightId++,
+                    name: 'Lampu Hangat',
+                    type: 'point',
+                    x: cx + 40,
+                    y: cy - 20,
+                    angle: 90,
+                    beamAngle: 360,
+                    intensity: 80,
+                    color: kelvinToHex(2400),
+                    kelvin: 2400,
+                    sourceRadius: 20,
+                    active: true
+                });
+                showToast('Mode Ruangan Malam: Kontras cahaya bulan sejuk & lampu meja 2400K', '🌙');
+            }
+
+            selectedLightId = lights[0].id;
+            syncUIWithState();
+        }
+
+        /**
+         * Menambah Sumber Cahaya Baru (Maksimal 3)
+         */
+        function addLight() {
+            if (lights.length >= 3) {
+                showToast('Maksimal 3 sumber cahaya dapat aktif bersamaan', '⚠️');
+                return;
+            }
+            const colors = ['#fff4e4', '#38bdf8', '#f43f5e'];
+            const newLight = {
+                id: nextLightId++,
+                name: `Lampu ${lights.length + 1}`,
+                type: 'spot',
+                x: Math.min(width - 70, 140 + lights.length * 160),
+                y: 90,
+                angle: 75 + lights.length * 15,
+                beamAngle: 55,
+                intensity: 85,
+                color: colors[lights.length % colors.length],
+                kelvin: lights.length === 0 ? 4000 : 0,
+                sourceRadius: 16,
+                active: true
+            };
+            lights.push(newLight);
+            selectedLightId = newLight.id;
+            syncUIWithState();
+            showToast(`${newLight.name} ditambahkan ke ruangan`, '✨');
+        }
+
+        /**
+         * Menghapus Sumber Cahaya Terpilih
+         */
+        function removeSelectedLight() {
+            if (lights.length <= 1) {
+                showToast('Minimal harus ada 1 sumber cahaya di ruangan', '⚠️');
+                return;
+            }
+            lights = lights.filter(l => l.id !== selectedLightId);
+            selectedLightId = lights[0].id;
+            syncUIWithState();
+            showToast('Sumber cahaya dihapus', '🗑️');
+        }
+
+        /**
+         * Memperbarui properti lampu yang sedang dipilih
+         */
+        function updateActiveLight(prop, value) {
+            const light = lights.find(l => l.id === selectedLightId);
+            if (!light) return;
+            light[prop] = value;
+            syncUIWithState();
+        }
+
+        function updateActiveLightColor(hex, kelvinVal) {
+            const light = lights.find(l => l.id === selectedLightId);
+            if (!light) return;
+            light.color = hex;
+            light.kelvin = kelvinVal || 0;
+            syncUIWithState();
+        }
+
+        function setKelvin(k) {
+            const hex = kelvinToHex(k);
+            updateActiveLightColor(hex, k);
+        }
+
+        /**
+         * Sinkronisasi UI Panel Kontrol dengan State Saat Ini
+         */
+        function syncUIWithState() {
+            // 1. Render Tab Lampu
+            const tabsContainer = document.getElementById('light-tabs');
+            tabsContainer.innerHTML = '';
+            lights.forEach((light, idx) => {
+                const isSelected = light.id === selectedLightId;
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.onclick = () => {
+                    selectedLightId = light.id;
+                    syncUIWithState();
+                };
+                btn.className = `p-2 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition ${
+                    isSelected 
+                    ? 'bg-slate-800 border-sky-400 text-white shadow-md shadow-sky-500/10' 
+                    : 'bg-slate-950/60 border-slate-800 text-slate-400 hover:bg-slate-800/60'
+                }`;
+                
+                const dot = `<span class="w-2.5 h-2.5 rounded-full shrink-0 border border-white/30" style="background-color: ${light.active ? light.color : '#334155'}"></span>`;
+                btn.innerHTML = `${dot}<span class="truncate">${light.name}</span>`;
+                tabsContainer.appendChild(btn);
+            });
+
+            // Tombol tambah lampu
+            const addBtn = document.getElementById('btn-add-light');
+            addBtn.disabled = lights.length >= 3;
+
+            // 2. Isi form kontrol berdasarkan lampu terpilih
+            const activeLight = lights.find(l => l.id === selectedLightId) || lights[0];
+            if (!activeLight) return;
+
+            document.getElementById('ctrl-active').checked = activeLight.active;
+            document.getElementById('btn-remove-light').style.display = lights.length > 1 ? 'inline-block' : 'none';
+
+            // Jenis Lampu
+            document.querySelectorAll('.type-btn').forEach(btn => {
+                const isMatch = btn.dataset.type === activeLight.type;
+                if (isMatch) {
+                    btn.className = 'type-btn py-2 px-2.5 rounded-xl border border-sky-400 bg-sky-500/15 text-white text-xs font-semibold text-left flex items-center gap-2 transition';
+                } else {
+                    btn.className = 'type-btn py-2 px-2.5 rounded-xl border border-slate-800 bg-slate-950/60 hover:bg-slate-800 text-slate-300 text-xs font-medium text-left flex items-center gap-2 transition';
+                }
+            });
+
+            // Warna
+            document.getElementById('ctrl-color').value = activeLight.color;
+            document.getElementById('ctrl-color-hex').textContent = activeLight.color;
+
+            // Slider nilai
+            document.getElementById('ctrl-intensity').value = activeLight.intensity;
+            document.getElementById('val-intensity').textContent = `${activeLight.intensity}%`;
+
+            document.getElementById('ctrl-radius').value = activeLight.sourceRadius;
+            document.getElementById('val-radius').textContent = `${activeLight.sourceRadius} px`;
+
+            const ctrlX = document.getElementById('ctrl-x');
+            const ctrlY = document.getElementById('ctrl-y');
+            ctrlX.max = Math.max(100, Math.round(width - 20));
+            ctrlY.max = Math.max(100, Math.round(height - 20));
+            ctrlX.value = Math.round(activeLight.x);
+            ctrlY.value = Math.round(activeLight.y);
+            document.getElementById('val-x').textContent = Math.round(activeLight.x);
+            document.getElementById('val-y').textContent = Math.round(activeLight.y);
+
+            document.getElementById('ctrl-angle').value = Math.round(activeLight.angle);
+            document.getElementById('val-angle').textContent = `${Math.round(activeLight.angle)}°`;
+
+            document.getElementById('ctrl-beam').value = Math.round(activeLight.beamAngle);
+            document.getElementById('val-beam').textContent = `${Math.round(activeLight.beamAngle)}°`;
+
+            // Tampilkan/sembunyikan kontrol sudut berdasarkan tipe cahaya
+            const groupAngle = document.getElementById('group-angle');
+            const groupBeam = document.getElementById('group-beam');
+            if (activeLight.type === 'point') {
+                groupAngle.style.display = 'none';
+                groupBeam.style.display = 'none';
+            } else if (activeLight.type === 'sun') {
+                groupAngle.style.display = 'block';
+                groupBeam.style.display = 'none';
+            } else {
+                groupAngle.style.display = 'block';
+                groupBeam.style.display = 'block';
+            }
+
+            // 3. Perbarui HUD Statistik Real-Time
+            updateStatsHUD(activeLight);
+        }
+
+        /**
+         * Menghitung Estimasi Lux dan Memperbarui Panel Informasi
+         */
+        function updateStatsHUD(activeLight) {
+            const cx = width / 2;
+            const cy = height / 2;
+            let totalLux = 0;
+            let activeCount = 0;
+
+            lights.forEach(l => {
+                if (!l.active) return;
+                activeCount++;
+                const dx = cx - l.x;
+                const dy = cy - l.y;
+                const dist = Math.max(40, Math.hypot(dx, dy));
+                const intensityFactor = l.intensity / 100;
+
+                if (l.type === 'sun') {
+                    totalLux += 1200 * intensityFactor;
+                } else {
+                    // Hukum Kuadrat Terbalik (Inverse Square Law) disederhanakan untuk skala piksel
+                    let beamFactor = 1.0;
+                    if (l.type === 'spot' || l.type === 'rgb_stage') {
+                        const angleToCenter = (Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360;
+                        let diff = Math.abs(angleToCenter - l.angle);
+                        if (diff > 180) diff = 360 - diff;
+                        if (diff > l.beamAngle / 2) {
+                            beamFactor = 0.08; // Di luar kerucut sorot utama
+                        } else {
+                            beamFactor = 1.4; // Konsentrasi cahaya sorot lebih tinggi
+                        }
+                    }
+                    totalLux += (280000 / (dist * dist)) * 120 * intensityFactor * beamFactor;
+                }
+            });
+
+            document.getElementById('stat-lux').textContent = Math.round(totalLux).toLocaleString('id-ID');
+            document.getElementById('stat-lights').textContent = `${activeCount} / 3`;
+
+            if (activeLight.kelvin > 0) {
+                document.getElementById('stat-kelvin').textContent = `${activeLight.kelvin}K`;
+                let label = 'Netral';
+                if (activeLight.kelvin <= 3300) label = 'Hangat (Warm)';
+                else if (activeLight.kelvin >= 5500) label = 'Siang (Daylight)';
+                document.getElementById('stat-kelvin-label').textContent = label;
+            } else {
+                document.getElementById('stat-kelvin').textContent = 'RGB';
+                document.getElementById('stat-kelvin-label').textContent = 'Spektrum Warna';
+            }
+        }
+
+        /**
+         * Merender Tombol Toggle Objek Ruangan
+         */
+        function renderObjectToggles() {
+            const container = document.getElementById('object-toggles');
+            container.innerHTML = '';
+            sceneObjects.forEach(obj => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.onclick = () => {
+                    obj.visible = !obj.visible;
+                    renderObjectToggles();
+                };
+                btn.className = `p-2 rounded-xl border text-xs font-medium flex items-center gap-1.5 transition ${
+                    obj.visible 
+                    ? 'bg-slate-800 border-slate-600 text-slate-100' 
+                    : 'bg-slate-950/60 border-slate-800/80 text-slate-500'
+                }`;
+                btn.innerHTML = `<span>${obj.icon}</span><span class="truncate">${obj.name}</span>`;
+                container.appendChild(btn);
+            });
+        }
+
+        function toggleGrid() {
+            showGrid = !showGrid;
+            document.getElementById('btn-grid').textContent = `📏 Grid: ${showGrid ? 'Aktif' : 'Mati'}`;
+        }
+
+        function toggleRays() {
+            showRays = !showRays;
+            document.getElementById('btn-rays').textContent = `✨ Sinar Optik: ${showRays ? 'Aktif' : 'Mati'}`;
+        }
+
+        /**
+         * ============================================================================
+         * ENGINE FISIKA OPTIK & RENDERING KANVAS
+         * ============================================================================
+         */
+
+        /**
+         * Mendapatkan titik-titik sudut (vertices) suatu objek poligon untuk perhitungan bayangan & sinar
+         */
+        function getObjectVertices(obj) {
+            if (obj.type === 'cube') {
+                const half = obj.size / 2;
+                const corners = [
+                    { x: -half, y: -half },
+                    { x: half, y: -half },
+                    { x: half, y: half },
+                    { x: -half, y: half }
+                ];
+                return corners.map(c => ({
+                    x: obj.x + c.x * Math.cos(obj.angle) - c.y * Math.sin(obj.angle),
+                    y: obj.y + c.x * Math.sin(obj.angle) + c.y * Math.cos(obj.angle)
+                }));
+            } 
+            else if (obj.type === 'pyramid' || obj.type === 'prism') {
+                const r = obj.size * 0.6;
+                const pts = [];
+                for (let i = 0; i < 3; i++) {
+                    const a = obj.angle - Math.PI / 2 + (i * 2 * Math.PI / 3);
+                    pts.push({
+                        x: obj.x + Math.cos(a) * r,
+                        y: obj.y + Math.sin(a) * r
+                    });
+                }
+                return pts;
+            }
+            else if (obj.type === 'mirror') {
+                const half = obj.length / 2;
+                return [
+                    { x: obj.x - Math.cos(obj.angle) * half, y: obj.y - Math.sin(obj.angle) * half },
+                    { x: obj.x + Math.cos(obj.angle) * half, y: obj.y + Math.sin(obj.angle) * half }
+                ];
+            }
+            return [];
+        }
+
+        /**
+         * Memproyeksikan bayangan dari satu objek terhadap satu sumber cahaya ke buffer pencahayaan
+         */
+        function castShadowForObject(targetCtx, light, obj) {
+            if (!obj.visible || obj.type === 'prism') return; // Prisma transparan tidak memblokir cahaya penuh
+
+            const shadowLen = Math.max(width, height) * 1.8;
+            // Kelembutan bayangan (Penumbra) dipengaruhi ukuran sumber cahaya & jarak objek
+            const distToObj = Math.max(30, Math.hypot(obj.x - light.x, obj.y - light.y));
+            const blurAmount = Math.min(35, (light.sourceRadius * 0.85) * (distToObj / 220));
+
+            targetCtx.save();
+            targetCtx.fillStyle = '#000000';
+            if (blurAmount > 1) {
+                targetCtx.filter = `blur(${blurAmount.toFixed(1)}px)`;
+            }
+
+            if (obj.type === 'sphere') {
+                // Bayangan lingkaran: mencari 2 titik singgung dari sumber cahaya ke lingkaran
+                if (light.type === 'sun') {
+                    const rad = (light.angle * Math.PI) / 180;
+                    const perp = rad + Math.PI / 2;
+                    const p1 = { x: obj.x + Math.cos(perp) * obj.radius, y: obj.y + Math.sin(perp) * obj.radius };
+                    const p2 = { x: obj.x - Math.cos(perp) * obj.radius, y: obj.y - Math.sin(perp) * obj.radius };
+                    const e1 = { x: p1.x + Math.cos(rad) * shadowLen, y: p1.y + Math.sin(rad) * shadowLen };
+                    const e2 = { x: p2.x + Math.cos(rad) * shadowLen, y: p2.y + Math.sin(rad) * shadowLen };
+
+                    targetCtx.beginPath();
+                    targetCtx.moveTo(p1.x, p1.y);
+                    targetCtx.lineTo(e1.x, e1.y);
+                    targetCtx.lineTo(e2.x, e2.y);
+                    targetCtx.lineTo(p2.x, p2.y);
+                    targetCtx.closePath();
+                    targetCtx.fill();
+                } else {
+                    const dx = obj.x - light.x;
+                    const dy = obj.y - light.y;
+                    const d = Math.hypot(dx, dy);
+                    if (d > obj.radius) {
+                        const baseAngle = Math.atan2(dy, dx);
+                        const offsetAngle = Math.asin(obj.radius / d);
+                        const a1 = baseAngle - offsetAngle;
+                        const a2 = baseAngle + offsetAngle;
+
+                        const t1 = { x: light.x + Math.cos(a1) * Math.sqrt(d*d - obj.radius*obj.radius), y: light.y + Math.sin(a1) * Math.sqrt(d*d - obj.radius*obj.radius) };
+                        const t2 = { x: light.x + Math.cos(a2) * Math.sqrt(d*d - obj.radius*obj.radius), y: light.y + Math.sin(a2) * Math.sqrt(d*d - obj.radius*obj.radius) };
+
+                        const e1 = { x: t1.x + Math.cos(a1) * shadowLen, y: t1.y + Math.sin(a1) * shadowLen };
+                        const e2 = { x: t2.x + Math.cos(a2) * shadowLen, y: t2.y + Math.sin(a2) * shadowLen };
+
+                        targetCtx.beginPath();
+                        targetCtx.moveTo(t1.x, t1.y);
+                        targetCtx.lineTo(e1.x, e1.y);
+                        targetCtx.lineTo(e2.x, e2.y);
+                        targetCtx.lineTo(t2.x, t2.y);
+                        targetCtx.closePath();
+                        targetCtx.fill();
+                    }
+                }
+            } else {
+                // Bayangan poligon (Kubus, Piramida, Cermin)
+                const verts = getObjectVertices(obj);
+                for (let i = 0; i < verts.length; i++) {
+                    const v1 = verts[i];
+                    const v2 = verts[(i + 1) % verts.length];
+
+                    let dir1, dir2;
+                    if (light.type === 'sun') {
+                        const rad = (light.angle * Math.PI) / 180;
+                        dir1 = { x: Math.cos(rad), y: Math.sin(rad) };
+                        dir2 = dir1;
+                    } else {
+                        const d1 = Math.hypot(v1.x - light.x, v1.y - light.y) || 1;
+                        const d2 = Math.hypot(v2.x - light.x, v2.y - light.y) || 1;
+                        dir1 = { x: (v1.x - light.x) / d1, y: (v1.y - light.y) / d1 };
+                        dir2 = { x: (v2.x - light.x) / d2, y: (v2.y - light.y) / d2 };
+                    }
+
+                    targetCtx.beginPath();
+                    targetCtx.moveTo(v1.x, v1.y);
+                    targetCtx.lineTo(v1.x + dir1.x * shadowLen, v1.y + dir1.y * shadowLen);
+                    targetCtx.lineTo(v2.x + dir2.x * shadowLen, v2.y + dir2.y * shadowLen);
+                    targetCtx.lineTo(v2.x, v2.y);
+                    targetCtx.closePath();
+                    targetCtx.fill();
+                }
+            }
+            targetCtx.restore();
+        }
+
+        /**
+         * Menghitung Perpotongan Sinar dengan Segmen Garis (untuk Cermin & Prisma)
+         */
+        function getRaySegmentIntersection(rayOrigin, rayDir, p1, p2) {
+            const v1 = { x: rayOrigin.x - p1.x, y: rayOrigin.y - p1.y };
+            const v2 = { x: p2.x - p1.x, y: p2.y - p1.y };
+            const v3 = { x: -rayDir.y, y: rayDir.x };
+
+            const dot = v2.x * v3.x + v2.y * v3.y;
+            if (Math.abs(dot) < 0.00001) return null;
+
+            const t1 = (v2.x * v1.y - v2.y * v1.x) / dot;
+            const t2 = (v1.x * v3.x + v1.y * v3.y) / dot;
+
+            if (t1 >= 0.001 && t2 >= 0 && t2 <= 1) {
+                return {
+                    x: rayOrigin.x + rayDir.x * t1,
+                    y: rayOrigin.y + rayDir.y * t1,
+                    dist: t1
+                };
+            }
+            return null;
+        }
+
+        /**
+         * Merender Efek Optik Lanjutan: Pantulan Cermin & Pembiasan Spektrum Prisma
+         */
+        function renderOpticalRays(light, effectiveColor) {
+            if (!showRays || !light.active || light.intensity <= 5) return;
+
+            const rgb = hexToRgb(effectiveColor);
+            const alpha = (light.intensity / 100) * 0.75;
+
+            // Tentukan berkas sinar sampel dari lampu
+            const rays = [];
+            if (light.type === 'sun') {
+                const rad = (light.angle * Math.PI) / 180;
+                const dir = { x: Math.cos(rad), y: Math.sin(rad) };
+                const perp = { x: -dir.y, y: dir.x };
+                for (let offset = -240; offset <= 240; offset += 40) {
+                    rays.push({
+                        origin: { x: light.x + perp.x * offset, y: light.y + perp.y * offset },
+                        dir: dir
+                    });
+                }
+            } else {
+                const count = light.type === 'point' ? 16 : 7;
+                const spread = light.type === 'point' ? 360 : light.beamAngle;
+                const startAngle = light.type === 'point' ? 0 : light.angle - spread / 2;
+                const step = spread / Math.max(1, count - (light.type === 'point' ? 0 : 1));
+
+                for (let i = 0; i < count; i++) {
+                    const a = ((startAngle + i * step) * Math.PI) / 180;
+                    rays.push({
+                        origin: { x: light.x, y: light.y },
+                        dir: { x: Math.cos(a), y: Math.sin(a) }
+                    });
+                }
+            }
+
+            const mirrorObj = sceneObjects.find(o => o.type === 'mirror' && o.visible);
+            const prismObj = sceneObjects.find(o => o.type === 'prism' && o.visible);
+
+            ctx.save();
+            ctx.globalCompositeOperation = 'lighter';
+
+            rays.forEach(ray => {
+                // 1. Cek Pantulan pada Cermin
+                if (mirrorObj) {
+                    const mVerts = getObjectVertices(mirrorObj);
+                    const hit = getRaySegmentIntersection(ray.origin, ray.dir, mVerts[0], mVerts[1]);
+                    if (hit && hit.dist < 650) {
+                        // Normal permukaan cermin
+                        const dx = mVerts[1].x - mVerts[0].x;
+                        const dy = mVerts[1].y - mVerts[0].y;
+                        const len = Math.hypot(dx, dy);
+                        let nx = -dy / len;
+                        let ny = dx / len;
+                        // Pastikan normal menghadap ke arah datangnya sinar
+                        if (ray.dir.x * nx + ray.dir.y * ny > 0) {
+                            nx = -nx;
+                            ny = -ny;
+                        }
+
+                        // Rumus Pantulan Vektor: R = D - 2(D·N)N
+                        const dot = ray.dir.x * nx + ray.dir.y * ny;
+                        const reflDir = {
+                            x: ray.dir.x - 2 * dot * nx,
+                            y: ray.dir.y - 2 * dot * ny
+                        };
+
+                        // Gambar berkas sinar datang & sinar pantul
+                        const grad = ctx.createLinearGradient(hit.x, hit.y, hit.x + reflDir.x * 380, hit.y + reflDir.y * 380);
+                        grad.addColorStop(0, `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${alpha})`);
+                        grad.addColorStop(1, `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0)`);
+
+                        ctx.strokeStyle = grad;
+                        ctx.lineWidth = 3;
+                        ctx.beginPath();
+                        ctx.moveTo(ray.origin.x, ray.origin.y);
+                        ctx.lineTo(hit.x, hit.y);
+                        ctx.lineTo(hit.x + reflDir.x * 380, hit.y + reflDir.y * 380);
+                        ctx.stroke();
+
+                        // Titik kilau pada cermin
+                        ctx.fillStyle = `rgba(255, 255, 255, ${alpha})`;
+                        ctx.beginPath();
+                        ctx.arc(hit.x, hit.y, 3, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                }
+
+                // 2. Cek Pembiasan & Dispersi Spektrum pada Prisma Kaca
+                if (prismObj) {
+                    const pVerts = getObjectVertices(prismObj);
+                    let closestHit = null;
+                    let hitEdgeNormal = null;
+
+                    for (let i = 0; i < pVerts.length; i++) {
+                        const p1 = pVerts[i];
+                        const p2 = pVerts[(i + 1) % pVerts.length];
+                        const hit = getRaySegmentIntersection(ray.origin, ray.dir, p1, p2);
+                        if (hit && (!closestHit || hit.dist < closestHit.dist)) {
+                            closestHit = hit;
+                            const ex = p2.x - p1.x;
+                            const ey = p2.y - p1.y;
+                            const elen = Math.hypot(ex, ey);
+                            hitEdgeNormal = { x: -ey / elen, y: ex / elen };
+                        }
+                    }
+
+                    if (closestHit && closestHit.dist < 600) {
+                        // Gambar sinar datang menuju prisma
+                        ctx.strokeStyle = `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${alpha * 0.7})`;
+                        ctx.lineWidth = 2.5;
+                        ctx.beginPath();
+                        ctx.moveTo(ray.origin.x, ray.origin.y);
+                        ctx.lineTo(closestHit.x, closestHit.y);
+                        ctx.stroke();
+
+                        // Jika cahaya putih/hangat/netral, urai menjadi spektrum pelangi (Dispersi)
+                        const isWhiteLike = (rgb.r > 180 && rgb.g > 180 && rgb.b > 150);
+                        const baseRefractAngle = Math.atan2(ray.dir.y, ray.dir.x) + 0.28; // Pembelokan indeks bias kaca (n ≈ 1.5)
+
+                        if (isWhiteLike) {
+                            const spectrum = [
+                                { color: 'rgba(255, 40, 40, 0.75)', offset: -0.09 },
+                                { color: 'rgba(255, 165, 0, 0.75)', offset: -0.045 },
+                                { color: 'rgba(255, 255, 40, 0.75)', offset: 0 },
+                                { color: 'rgba(40, 255, 80, 0.75)', offset: 0.045 },
+                                { color: 'rgba(40, 140, 255, 0.75)', offset: 0.09 },
+                                { color: 'rgba(170, 50, 255, 0.75)', offset: 0.135 }
+                            ];
+                            spectrum.forEach(band => {
+                                const a = baseRefractAngle + band.offset;
+                                ctx.strokeStyle = band.color;
+                                ctx.lineWidth = 3.5;
+                                ctx.beginPath();
+                                ctx.moveTo(closestHit.x, closestHit.y);
+                                ctx.lineTo(closestHit.x + Math.cos(a) * 320, closestHit.y + Math.sin(a) * 320);
+                                ctx.stroke();
+                            });
+                        } else {
+                            // Pembiasan warna tunggal
+                            ctx.strokeStyle = `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${alpha})`;
+                            ctx.lineWidth = 3.5;
+                            ctx.beginPath();
+                            ctx.moveTo(closestHit.x, closestHit.y);
+                            ctx.lineTo(closestHit.x + Math.cos(baseRefractAngle) * 320, closestHit.y + Math.sin(baseRefractAngle) * 320);
+                            ctx.stroke();
+                        }
+                    }
+                }
+            });
+
+            ctx.restore();
+        }
+
+        /**
+         * Loop Utama Rendering Kanvas
+         */
+        function renderFrame(timestamp) {
+            animationTime = timestamp * 0.001;
+
+            // 1. Bersihkan Kanvas Utama dengan Latar Ruangan Gelap
+            ctx.fillStyle = '#070b14';
+            ctx.fillRect(0, 0, width, height);
+
+            // Gambar Lantai Grid Perspektif Halus
+            if (showGrid) {
+                ctx.strokeStyle = 'rgba(30, 41, 59, 0.55)';
+                ctx.lineWidth = 1;
+                const gridSize = 40;
+                ctx.beginPath();
+                for (let x = 0; x <= width; x += gridSize) {
+                    ctx.moveTo(x, 0);
+                    ctx.lineTo(x, height);
+                }
+                for (let y = 0; y <= height; y += gridSize) {
+                    ctx.moveTo(0, y);
+                    ctx.lineTo(width, y);
+                }
+                ctx.stroke();
+            }
+
+            // 2. Render Pencahayaan & Bayangan Dinamis (Additive Color Mixing)
+            // Gunakan mode 'lighter' di kanvas utama untuk menggabungkan setiap lampu secara fisika
+            ctx.save();
+            ctx.globalCompositeOperation = 'lighter';
+
+            lights.forEach(light => {
+                if (!light.active || light.intensity <= 0) return;
+
+                // Warna dinamis khusus untuk RGB Stage Light
+                let effectiveColor = light.color;
+                if (light.type === 'rgb_stage') {
+                    const hue = (animationTime * 70 + light.id * 120) % 360;
+                    effectiveColor = `hsl(${hue}, 100%, 55%)`;
+                    // Konversi HSL sementara ke hex untuk kompatibilitas
+                    lCtx.fillStyle = effectiveColor;
+                    effectiveColor = lCtx.fillStyle;
+                }
+
+                const rgb = hexToRgb(effectiveColor);
+                const alpha = (light.intensity / 100) * 0.85;
+
+                // Bersihkan buffer lampu tunggal
+                lCtx.globalCompositeOperation = 'source-over';
+                lCtx.clearRect(0, 0, width, height);
+
+                // Gambar kerucut / pancaran cahaya ke lightBuffer
+                lCtx.save();
+                if (light.type === 'point') {
+                    const maxR = Math.max(width, height) * 0.85;
+                    const grad = lCtx.createRadialGradient(light.x, light.y, light.sourceRadius * 0.5, light.x, light.y, maxR);
+                    grad.addColorStop(0, `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${alpha})`);
+                    grad.addColorStop(0.45, `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${alpha * 0.45})`);
+                    grad.addColorStop(1, `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0)`);
+                    lCtx.fillStyle = grad;
+                    lCtx.fillRect(0, 0, width, height);
+                } 
+                else if (light.type === 'sun') {
+                    // Cahaya Matahari: Paralel merata dengan gradien arah
+                    const rad = (light.angle * Math.PI) / 180;
+                    const cos = Math.cos(rad);
+                    const sin = Math.sin(rad);
+                    const x1 = width / 2 - cos * width * 0.6;
+                    const y1 = height / 2 - sin * height * 0.6;
+                    const x2 = width / 2 + cos * width * 0.6;
+                    const y2 = height / 2 + sin * height * 0.6;
+
+                    const grad = lCtx.createLinearGradient(x1, y1, x2, y2);
+                    grad.addColorStop(0, `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${alpha * 0.85})`);
+                    grad.addColorStop(1, `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${alpha * 0.25})`);
+                    lCtx.fillStyle = grad;
+                    lCtx.fillRect(0, 0, width, height);
+                } 
+                else {
+                    // Spotlight & RGB Stage Light: Kerucut Terarah
+                    const rad = (light.angle * Math.PI) / 180;
+                    const halfSpread = ((light.beamAngle / 2) * Math.PI) / 180;
+                    const maxDist = Math.max(width, height) * 1.1;
+
+                    const grad = lCtx.createRadialGradient(light.x, light.y, 5, light.x, light.y, maxDist);
+                    grad.addColorStop(0, `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${alpha})`);
+                    grad.addColorStop(0.55, `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${alpha * 0.5})`);
+                    grad.addColorStop(1, `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0)`);
+
+                    lCtx.fillStyle = grad;
+                    lCtx.beginPath();
+                    lCtx.moveTo(light.x, light.y);
+                    lCtx.arc(light.x, light.y, maxDist, rad - halfSpread, rad + halfSpread);
+                    lCtx.closePath();
+                    lCtx.fill();
+                }
+                lCtx.restore();
+
+                // Potong area bayangan dari cahaya lampu ini menggunakan 'destination-out'
+                lCtx.globalCompositeOperation = 'destination-out';
+                sceneObjects.forEach(obj => {
+                    castShadowForObject(lCtx, light, obj);
+                });
+
+                // Gabungkan buffer lampu ini ke kanvas utama
+                ctx.drawImage(lightBuffer, 0, 0);
+
+                // Gambar berkas sinar pantulan & pembiasan optik
+                renderOpticalRays(light, effectiveColor);
+            });
+
+            ctx.restore();
+
+            // 3. Gambar Objek Ruangan (dengan Efek Shading Pseudo-3D berdasarkan Lampu Terdekat)
+            sceneObjects.forEach(obj => {
+                if (!obj.visible) return;
+                drawSceneObject(obj);
+            });
+
+            // 4. Gambar Ikon Sumber Cahaya & Kontrol Arah Interaktif
+            lights.forEach(light => {
+                drawLightWidget(light);
+            });
+
+            requestAnimationFrame(renderFrame);
+        }
+
+        /**
+         * Menggambar Objek 2D/Pseudo-3D dengan Highlight Permukaan
+         */
+        function drawSceneObject(obj) {
+            ctx.save();
+            const isHovered = hoveredItem && hoveredItem.item === obj;
+
+            // Cari lampu aktif terdekat untuk menentukan arah kilau (specular highlight)
+            let nearestLight = lights.find(l => l.active) || lights[0];
+            let minD = Infinity;
+            lights.forEach(l => {
+                if (!l.active) return;
+                const d = Math.hypot(l.x - obj.x, l.y - obj.y);
+                if (d < minD) {
+                    minD = d;
+                    nearestLight = l;
+                }
+            });
+
+            const lightAngle = nearestLight ? Math.atan2(nearestLight.y - obj.y, nearestLight.x - obj.x) : -Math.PI / 4;
+            const lightColor = (nearestLight && nearestLight.active) ? nearestLight.color : '#64748b';
+
+            if (obj.type === 'sphere') {
+                // Bola Pseudo-3D dengan gradien radial mengikuti posisi lampu
+                const hx = obj.x + Math.cos(lightAngle) * (obj.radius * 0.42);
+                const hy = obj.y + Math.sin(lightAngle) * (obj.radius * 0.42);
+                const grad = ctx.createRadialGradient(hx, hy, obj.radius * 0.1, obj.x, obj.y, obj.radius);
+                grad.addColorStop(0, '#ffffff');
+                grad.addColorStop(0.35, obj.color);
+                grad.addColorStop(1, '#0f172a');
+
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.arc(obj.x, obj.y, obj.radius, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.strokeStyle = isHovered ? '#38bdf8' : 'rgba(255,255,255,0.2)';
+                ctx.lineWidth = isHovered ? 2.5 : 1;
+                ctx.stroke();
+            } 
+            else if (obj.type === 'cube') {
+                const verts = getObjectVertices(obj);
+                // Efek ekstrusi pseudo-3D bagian atas
+                ctx.fillStyle = '#1e293b';
+                ctx.beginPath();
+                verts.forEach((v, i) => i === 0 ? ctx.moveTo(v.x, v.y) : ctx.lineTo(v.x, v.y));
+                ctx.closePath();
+                ctx.fill();
+
+                // Sisi atas bertekstur hangat
+                const grad = ctx.createLinearGradient(
+                    obj.x + Math.cos(lightAngle) * 35,
+                    obj.y + Math.sin(lightAngle) * 35,
+                    obj.x - Math.cos(lightAngle) * 35,
+                    obj.y - Math.sin(lightAngle) * 35
+                );
+                grad.addColorStop(0, '#f59e0b');
+                grad.addColorStop(1, '#451a03');
+                ctx.fillStyle = grad;
+                ctx.fill();
+
+                ctx.strokeStyle = isHovered ? '#38bdf8' : 'rgba(251, 191, 36, 0.5)';
+                ctx.lineWidth = isHovered ? 2.5 : 1.5;
+                ctx.stroke();
+            } 
+            else if (obj.type === 'pyramid') {
+                const verts = getObjectVertices(obj);
+                // Gambar 3 sisi segitiga bertemu di puncak (obj.x, obj.y) untuk efek 3D piramida tampak atas
+                const apex = { x: obj.x + Math.cos(lightAngle) * 6, y: obj.y + Math.sin(lightAngle) * 6 };
+                const shades = ['#34d399', '#059669', '#064e3b'];
+
+                for (let i = 0; i < 3; i++) {
+                    const v1 = verts[i];
+                    const v2 = verts[(i + 1) % 3];
+                    ctx.fillStyle = shades[i];
+                    ctx.beginPath();
+                    ctx.moveTo(apex.x, apex.y);
+                    ctx.lineTo(v1.x, v1.y);
+                    ctx.lineTo(v2.x, v2.y);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.strokeStyle = isHovered ? '#38bdf8' : 'rgba(167, 243, 208, 0.4)';
+                    ctx.lineWidth = isHovered ? 2 : 1;
+                    ctx.stroke();
+                }
+            } 
+            else if (obj.type === 'mirror') {
+                const verts = getObjectVertices(obj);
+                // Bingkai belakang cermin
+                ctx.strokeStyle = '#475569';
+                ctx.lineWidth = 8;
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.moveTo(verts[0].x, verts[0].y);
+                ctx.lineTo(verts[1].x, verts[1].y);
+                ctx.stroke();
+
+                // Permukaan kaca reflektif berkilau
+                ctx.strokeStyle = isHovered ? '#38bdf8' : '#e0f2fe';
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.moveTo(verts[0].x, verts[0].y);
+                ctx.lineTo(verts[1].x, verts[1].y);
+                ctx.stroke();
+
+                // Pegangan rotasi di ujung cermin
+                ctx.fillStyle = '#38bdf8';
+                ctx.beginPath();
+                ctx.arc(verts[1].x, verts[1].y, 6, 0, Math.PI * 2);
+                ctx.fill();
+            } 
+            else if (obj.type === 'prism') {
+                const verts = getObjectVertices(obj);
+                const grad = ctx.createLinearGradient(verts[0].x, verts[0].y, verts[2].x, verts[2].y);
+                grad.addColorStop(0, 'rgba(186, 230, 253, 0.35)');
+                grad.addColorStop(0.5, 'rgba(255, 255, 255, 0.15)');
+                grad.addColorStop(1, 'rgba(125, 211, 252, 0.4)');
+
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                verts.forEach((v, i) => i === 0 ? ctx.moveTo(v.x, v.y) : ctx.lineTo(v.x, v.y));
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.strokeStyle = isHovered ? '#38bdf8' : 'rgba(224, 242, 254, 0.85)';
+                ctx.lineWidth = isHovered ? 2.5 : 2;
+                ctx.stroke();
+            }
+
+            // Label kecil di bawah objek saat di-hover
+            if (isHovered) {
+                ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+                ctx.font = '600 11px Inter, sans-serif';
+                const textWidth = ctx.measureText(obj.name).width;
+                ctx.fillRect(obj.x - textWidth / 2 - 6, obj.y + 38, textWidth + 12, 18);
+                ctx.fillStyle = '#f8fafc';
+                ctx.textAlign = 'center';
+                ctx.fillText(obj.name, obj.x, obj.y + 50);
+            }
+
+            ctx.restore();
+        }
+
+        /**
+         * Menggambar Ikon Lampu & Handle Arah Sorot pada Kanvas
+         */
+        function drawLightWidget(light) {
+            ctx.save();
+            const isSelected = light.id === selectedLightId;
+
+            // Jika lampu terarah (Spot, Sun, RGB Stage), gambar tuas pengarah sudut
+            if (light.type !== 'point') {
+                const rad = (light.angle * Math.PI) / 180;
+                const handleDist = 48;
+                const hx = light.x + Math.cos(rad) * handleDist;
+                const hy = light.y + Math.sin(rad) * handleDist;
+
+                // Garis penunjuk arah
+                ctx.strokeStyle = isSelected ? 'rgba(56, 189, 248, 0.8)' : 'rgba(148, 163, 184, 0.4)';
+                ctx.setLineDash([4, 4]);
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.moveTo(light.x, light.y);
+                ctx.lineTo(hx, hy);
+                ctx.stroke();
+                ctx.setLineDash([]);
+
+                // Titik pegangan sudut (Handle)
+                ctx.fillStyle = isSelected ? '#38bdf8' : '#94a3b8';
+                ctx.beginPath();
+                ctx.arc(hx, hy, 6.5, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = '#0f172a';
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+            }
+
+            // Lingkaran luar penanda lampu terpilih
+            if (isSelected) {
+                ctx.strokeStyle = '#38bdf8';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(light.x, light.y, 20, 0, Math.PI * 2);
+                ctx.stroke();
+            }
+
+            // Badan bohlam / sumber cahaya
+            ctx.fillStyle = light.active ? light.color : '#334155';
+            ctx.shadowColor = light.active ? light.color : 'transparent';
+            ctx.shadowBlur = light.active ? 18 : 0;
+            ctx.beginPath();
+            ctx.arc(light.x, light.y, 13, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.shadowBlur = 0;
+
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            // Label nama lampu di atas ikon
+            ctx.fillStyle = isSelected ? '#ffffff' : '#94a3b8';
+            ctx.font = '600 11px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(light.name, light.x, light.y - 24);
+
+            ctx.restore();
+        }
+
+        /**
+         * ============================================================================
+         * INTERAKSI MOUSE & TOUCH (DRAG LAMPU, SUDUT, & OBJEK)
+         * ============================================================================
+         */
+        function getPointerPos(e) {
+            const rect = canvas.getBoundingClientRect();
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+            return {
+                x: (clientX - rect.left) * (width / rect.width),
+                y: (clientY - rect.top) * (height / rect.height)
+            };
+        }
+
+        function findInteractiveAt(pos) {
+            // 1. Cek Handle Sudut Lampu terlebih dahulu
+            for (let i = lights.length - 1; i >= 0; i--) {
+                const l = lights[i];
+                if (l.type !== 'point') {
+                    const rad = (l.angle * Math.PI) / 180;
+                    const hx = l.x + Math.cos(rad) * 48;
+                    const hy = l.y + Math.sin(rad) * 48;
+                    if (Math.hypot(pos.x - hx, pos.y - hy) <= 14) {
+                        return { kind: 'light_angle', item: l };
+                    }
+                }
+            }
+
+            // 2. Cek Badan Sumber Cahaya
+            for (let i = lights.length - 1; i >= 0; i--) {
+                const l = lights[i];
+                if (Math.hypot(pos.x - l.x, pos.y - l.y) <= 22) {
+                    return { kind: 'light', item: l };
+                }
+            }
+
+            // 3. Cek Ujung Rotasi Cermin
+            const mirror = sceneObjects.find(o => o.type === 'mirror' && o.visible);
+            if (mirror) {
+                const verts = getObjectVertices(mirror);
+                if (Math.hypot(pos.x - verts[1].x, pos.y - verts[1].y) <= 15) {
+                    return { kind: 'mirror_rotate', item: mirror };
+                }
+            }
+
+            // 4. Cek Objek Ruangan
+            for (let i = sceneObjects.length - 1; i >= 0; i--) {
+                const obj = sceneObjects[i];
+                if (!obj.visible) continue;
+                const hitRadius = obj.type === 'mirror' ? obj.length / 2 : (obj.radius || obj.size * 0.65);
+                if (Math.hypot(pos.x - obj.x, pos.y - obj.y) <= hitRadius) {
+                    return { kind: 'object', item: obj };
+                }
+            }
+
+            return null;
+        }
+
+        function handlePointerDown(e) {
+            const pos = getPointerPos(e);
+            const target = findInteractiveAt(pos);
+            if (target) {
+                draggingItem = {
+                    ...target,
+                    offsetX: pos.x - target.item.x,
+                    offsetY: pos.y - target.item.y
+                };
+                if (target.kind === 'light' || target.kind === 'light_angle') {
+                    selectedLightId = target.item.id;
+                    syncUIWithState();
+                }
+            }
+        }
+
+        function handlePointerMove(e) {
+            const pos = getPointerPos(e);
+
+            if (draggingItem) {
+                if (e.cancelable) e.preventDefault();
+                const item = draggingItem.item;
+
+                if (draggingItem.kind === 'light' || draggingItem.kind === 'object') {
+                    item.x = Math.max(20, Math.min(width - 20, pos.x - draggingItem.offsetX));
+                    item.y = Math.max(20, Math.min(height - 20, pos.y - draggingItem.offsetY));
+                    if (draggingItem.kind === 'light') syncUIWithState();
+                } 
+                else if (draggingItem.kind === 'light_angle') {
+                    const deg = (Math.atan2(pos.y - item.y, pos.x - item.x) * 180 / Math.PI + 360) % 360;
+                    item.angle = Math.round(deg);
+                    syncUIWithState();
+                } 
+                else if (draggingItem.kind === 'mirror_rotate') {
+                    item.angle = Math.atan2(pos.y - item.y, pos.x - item.x);
+                }
+            } else {
+                // Efek hover kursor
+                hoveredItem = findInteractiveAt(pos);
+                const hintEl = document.getElementById('hover-hint');
+                if (hoveredItem) {
+                    canvas.style.cursor = 'grab';
+                    if (hoveredItem.kind === 'light_angle') {
+                        hintEl.textContent = `Geser titik biru untuk memutar arah sorot ${hoveredItem.item.name}`;
+                    } else if (hoveredItem.kind === 'mirror_rotate') {
+                        hintEl.textContent = 'Geser titik ujung untuk memutar sudut kemiringan Cermin Reflektor';
+                    } else {
+                        hintEl.textContent = `Klik & geser untuk memindahkan posisi ${hoveredItem.item.name}`;
+                    }
+                } else {
+                    canvas.style.cursor = 'default';
+                    hintEl.textContent = 'Arahkan kursor ke lampu atau objek (Bola, Kubus, Cermin, Prisma) untuk memindahkannya';
+                }
+            }
+        }
+
+        function handlePointerUp() {
+            draggingItem = null;
+        }
+
+        // Event Listeners Mouse & Touch
+        canvas.addEventListener('mousedown', handlePointerDown);
+        window.addEventListener('mousemove', handlePointerMove);
+        window.addEventListener('mouseup', handlePointerUp);
+
+        canvas.addEventListener('touchstart', handlePointerDown, { passive: false });
+        window.addEventListener('touchmove', handlePointerMove, { passive: false });
+        window.addEventListener('touchend', handlePointerUp);
+
+        /**
+         * Penyesuaian Ukuran Kanvas Responsif
+         */
+        function resizeCanvas() {
+            const container = document.getElementById('canvas-container');
+            const rect = container.getBoundingClientRect();
+            width = Math.max(300, Math.floor(rect.width));
+            height = Math.max(300, Math.floor(rect.height));
+
+            canvas.width = width;
+            canvas.height = height;
+            lightBuffer.width = width;
+            lightBuffer.height = height;
+
+            // Pastikan lampu & objek tetap berada di dalam batas layar setelah resize
+            lights.forEach(l => {
+                l.x = Math.max(25, Math.min(width - 25, l.x));
+                l.y = Math.max(25, Math.min(height - 25, l.y));
+            });
+            sceneObjects.forEach(o => {
+                o.x = Math.max(30, Math.min(width - 30, o.x));
+                o.y = Math.max(30, Math.min(height - 30, o.y));
+            });
+
+            syncUIWithState();
+        }
+
+        window.addEventListener('resize', resizeCanvas);
+
+        // Inisialisasi Awal saat Halaman Dimuat
+        window.onload = function() {
+            const container = document.getElementById('canvas-container');
+            const rect = container.getBoundingClientRect();
+            width = Math.max(300, Math.floor(rect.width));
+            height = Math.max(300, Math.floor(rect.height));
+            canvas.width = width;
+            canvas.height = height;
+            lightBuffer.width = width;
+            lightBuffer.height = height;
+
+            initObjects();
+            applyPreset('studio');
+            requestAnimationFrame(renderFrame);
+        };
+    </script>
+</body>
+</html>
